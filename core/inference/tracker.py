@@ -46,13 +46,13 @@ def check_ppe_hsv_fallback(frame, person_box):
     m_silver = cv2.inRange(torso_hsv, np.array([0, 0, 185]), np.array([180, 50, 255]))
     hivis_ratio = (cv2.countNonZero(m_neon) + cv2.countNonZero(m_orange) + cv2.countNonZero(m_silver)) / torso_area
 
-    # Official Red & Blue Company Worker Shirts (require >= 14% solid uniform coverage)
-    m_red_u1 = cv2.inRange(torso_hsv, np.array([0, 80, 65]), np.array([10, 255, 255]))
-    m_red_u2 = cv2.inRange(torso_hsv, np.array([168, 80, 65]), np.array([180, 255, 255]))
-    m_blue_u = cv2.inRange(torso_hsv, np.array([98, 75, 55]), np.array([128, 255, 255]))
+    # Official Red & Blue Company Worker Shirts (supports both bright sunlight and shaded maroon/navy)
+    m_red_u1 = cv2.inRange(torso_hsv, np.array([0, 48, 35]), np.array([14, 255, 255]))
+    m_red_u2 = cv2.inRange(torso_hsv, np.array([162, 48, 35]), np.array([180, 255, 255]))
+    m_blue_u = cv2.inRange(torso_hsv, np.array([96, 65, 45]), np.array([130, 255, 255]))
     uniform_ratio = (cv2.countNonZero(m_red_u1) + cv2.countNonZero(m_red_u2) + cv2.countNonZero(m_blue_u)) / torso_area
 
-    has_vest = (hivis_ratio >= 0.05) or (uniform_ratio >= 0.14)
+    has_vest = (hivis_ratio >= 0.05) or (uniform_ratio >= 0.12)
 
     # 3. Boots & Lower-Body Occlusion Check (Bottom 25%)
     feet_y1 = int(p_h * 0.75)
@@ -197,10 +197,12 @@ class PersonSafetyTracker:
             else:
                 has_helmet = (helmet_conf > 0.0) or hsv_helmet
 
-            if no_vest_conf > max(0.50, vest_conf):
+            if hsv_vest or vest_conf > 0.0:
+                has_vest = True
+            elif no_vest_conf > 0.50:
                 has_vest = False
             else:
-                has_vest = (vest_conf > 0.0) or hsv_vest
+                has_vest = False
 
             if no_boot_conf > max(0.55, boot_conf):
                 has_boot = False

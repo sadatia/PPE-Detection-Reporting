@@ -15,7 +15,7 @@ detection_rules:
       no_helmet: 0.55
       no_vest: 0.48
   timing:
-    ppe_persistence_seconds: 7.5
+    ppe_persistence_seconds: 5.0
     fire_persistence_seconds: 1.0
     cooldown_seconds: 300.0
   filters:
