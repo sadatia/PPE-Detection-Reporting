@@ -1,6 +1,7 @@
 from datetime import datetime
 import os
 import logging
+import cv2
 import yaml
 import torch
 import numpy as np
@@ -34,6 +35,12 @@ LABEL_NORMALIZATION = {
     "safety-boot": "boot",
     "safety-boots": "boot",
     "shoes": "boot",
+    "no-boot": "no_shoes",
+    "no_boot": "no_shoes",
+    "no-boots": "no_shoes",
+    "no_boots": "no_shoes",
+    "no-shoes": "no_shoes",
+    "no_shoes": "no_shoes",
     "fire": "fire",
     "smoke": "smoke",
 }
@@ -54,7 +61,8 @@ class SafetyInferenceEngine:
         with open(config_path, "r") as f:
             self.rules = yaml.safe_load(f)["detection_rules"]
 
-        self.thresholds = self.rules.get("thresholds", {}).get("confidence", {})
+        self.thresholds = self._extract_thresholds(self.rules)
+        self.clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
         print(f"[*] Initializing Primary Detector: {self.model_path} on GPU:0")
         self.model = YOLO(self.model_path)
@@ -78,6 +86,22 @@ class SafetyInferenceEngine:
             self.ppe_model.predict(source=dummy_img, imgsz=1280, device=0, verbose=False)
         print("[*] Pascal GPU Dual-Model warm-up complete.")
 
+    @staticmethod
+    def _extract_thresholds(rules_dict):
+        raw = rules_dict.get("thresholds", {})
+        if isinstance(raw, dict) and "confidence" in raw and isinstance(raw["confidence"], dict):
+            return raw["confidence"]
+        return raw
+
+    def _enhance_lighting(self, frame):
+        """Normalize harsh glare & deep shadows on L-channel while preserving PPE color hues."""
+        lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
+        l, a, b = cv2.split(lab)
+        l_eq = self.clahe.apply(l)
+        # Blend 65% CLAHE + 35% original luminance to avoid over-sharpening noise
+        l_blend = cv2.addWeighted(l_eq, 0.65, l, 0.35, 0)
+        return cv2.cvtColor(cv2.merge((l_blend, a, b)), cv2.COLOR_LAB2BGR)
+
     def _parse_results(self, results, shift_thresholds, allowed_labels=None):
         parsed = []
         if not results or len(results[0].boxes) == 0:
@@ -96,7 +120,7 @@ class SafetyInferenceEngine:
                 continue
 
             base_key = label.replace("no_", "")
-            min_conf = shift_thresholds.get(label, shift_thresholds.get(base_key, 0.38))
+            min_conf = shift_thresholds.get(label, shift_thresholds.get(base_key, 0.35))
             if conf < min_conf:
                 continue
 
@@ -115,12 +139,15 @@ class SafetyInferenceEngine:
         shift_key = "night" if is_night else "day"
         shift_thresholds = self.thresholds.get(shift_key, self.thresholds)
 
+        enhanced_frame = self._enhance_lighting(frame)
+
         primary_res = self.model.predict(
-            source=frame,
+            source=enhanced_frame,
             imgsz=imgsz,
             device=0,
             verbose=False,
             conf=0.25,
+            iou=0.45,
         )
         detections = self._parse_results(
             primary_res,
@@ -130,16 +157,17 @@ class SafetyInferenceEngine:
 
         if self.ppe_model is not None:
             ppe_res = self.ppe_model.predict(
-                source=frame,
+                source=enhanced_frame,
                 imgsz=imgsz,
                 device=0,
                 verbose=False,
-                conf=0.25,
+                conf=0.22,
+                iou=0.45,
             )
             ppe_detections = self._parse_results(
                 ppe_res,
                 shift_thresholds,
-                allowed_labels={"helmet", "no_helmet", "vest", "no_vest", "boot", "fire", "smoke"},
+                allowed_labels={"helmet", "no_helmet", "vest", "no_vest", "boot", "no_shoes", "fire", "smoke"},
             )
             detections.extend(ppe_detections)
 
@@ -153,6 +181,7 @@ class SafetyInferenceEngine:
                     updated = yaml.safe_load(f)
                 if updated and "detection_rules" in updated:
                     self.rules = updated["detection_rules"]
+                    self.thresholds = self._extract_thresholds(self.rules)
                     self._last_rules_mtime = mtime
                     logging.info("[RulesHotReload] Successfully reloaded updated thresholds from rules.yaml")
         except Exception:

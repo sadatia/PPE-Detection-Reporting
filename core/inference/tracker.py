@@ -3,7 +3,7 @@ import numpy as np
 
 
 def check_ppe_hsv_fallback(frame, person_box):
-    """HSV fallback for gear classes not present in the loaded deep-learning PPE weights."""
+    """HSV fallback + lower-body shadow/barrier occlusion check."""
     px1, py1, px2, py2 = person_box
     h_img, w_img = frame.shape[:2]
     px1, py1 = max(0, px1), max(0, py1)
@@ -13,7 +13,7 @@ def check_ppe_hsv_fallback(frame, person_box):
     p_h = max(1, py2 - py1)
     person_crop = frame[py1:py2, px1:px2]
     if person_crop.size == 0 or p_h < 40 or p_w < 15:
-        return False, False, False
+        return False, False, True, True
 
     hsv_crop = cv2.cvtColor(person_crop, cv2.COLOR_BGR2HSV)
 
@@ -23,8 +23,8 @@ def check_ppe_hsv_fallback(frame, person_box):
     m_yellow = cv2.inRange(head_hsv, np.array([18, 75, 85]), np.array([42, 255, 255]))
     m_white = cv2.inRange(head_hsv, np.array([0, 0, 165]), np.array([180, 55, 255]))
     m_blue = cv2.inRange(head_hsv, np.array([95, 90, 70]), np.array([130, 255, 255]))
-    m_red1 = cv2.inRange(head_hsv, np.array([0, 100, 80]), np.array([12, 255, 255]))
-    m_red2 = cv2.inRange(head_hsv, np.array([168, 100, 80]), np.array([180, 255, 255]))
+    m_red1 = cv2.inRange(head_hsv, np.array([0, 75, 70]), np.array([14, 255, 255]))
+    m_red2 = cv2.inRange(head_hsv, np.array([165, 75, 70]), np.array([180, 255, 255]))
     hat_px = (
         cv2.countNonZero(m_yellow)
         + cv2.countNonZero(m_white)
@@ -32,28 +32,45 @@ def check_ppe_hsv_fallback(frame, person_box):
         + cv2.countNonZero(m_red1)
         + cv2.countNonZero(m_red2)
     )
-    has_helmet = (hat_px / float(head_h * p_w)) >= 0.06
+    has_helmet = (hat_px / float(head_h * p_w)) >= 0.05
 
-    # 2. High-Vis Vest / Orange High-Vis Workwear (Torso 18% - 68%)
+    # 2. High-Vis Vest OR Official Red / Blue Company Worker Dress (Torso 18% - 68%)
     torso_y1 = int(p_h * 0.18)
     torso_y2 = max(torso_y1 + 1, int(p_h * 0.68))
     torso_hsv = hsv_crop[torso_y1:torso_y2, :]
-    m_neon = cv2.inRange(torso_hsv, np.array([20, 40, 65]), np.array([75, 255, 255]))
-    m_orange = cv2.inRange(torso_hsv, np.array([4, 70, 70]), np.array([22, 255, 255]))
-    m_silver = cv2.inRange(torso_hsv, np.array([0, 0, 185]), np.array([180, 50, 255]))
-    vest_px = cv2.countNonZero(m_neon) + cv2.countNonZero(m_orange) + cv2.countNonZero(m_silver)
-    has_vest = (vest_px / float((torso_y2 - torso_y1) * p_w)) >= 0.06
+    torso_area = float((torso_y2 - torso_y1) * p_w)
 
-    # 3. Boots (Bottom 28%)
-    feet_y1 = int(p_h * 0.72)
+    # Standard High-Vis Vest (Neon Yellow/Green, Orange, Reflective Silver)
+    m_neon = cv2.inRange(torso_hsv, np.array([20, 40, 65]), np.array([75, 255, 255]))
+    m_orange = cv2.inRange(torso_hsv, np.array([4, 65, 70]), np.array([22, 255, 255]))
+    m_silver = cv2.inRange(torso_hsv, np.array([0, 0, 185]), np.array([180, 50, 255]))
+    hivis_ratio = (cv2.countNonZero(m_neon) + cv2.countNonZero(m_orange) + cv2.countNonZero(m_silver)) / torso_area
+
+    # Official Red & Blue Company Worker Shirts (require >= 14% solid uniform coverage)
+    m_red_u1 = cv2.inRange(torso_hsv, np.array([0, 80, 65]), np.array([10, 255, 255]))
+    m_red_u2 = cv2.inRange(torso_hsv, np.array([168, 80, 65]), np.array([180, 255, 255]))
+    m_blue_u = cv2.inRange(torso_hsv, np.array([98, 75, 55]), np.array([128, 255, 255]))
+    uniform_ratio = (cv2.countNonZero(m_red_u1) + cv2.countNonZero(m_red_u2) + cv2.countNonZero(m_blue_u)) / torso_area
+
+    has_vest = (hivis_ratio >= 0.05) or (uniform_ratio >= 0.14)
+
+    # 3. Boots & Lower-Body Occlusion Check (Bottom 25%)
+    feet_y1 = int(p_h * 0.75)
     feet_hsv = hsv_crop[feet_y1:, :]
     total_feet_px = max(1, (p_h - feet_y1) * p_w)
-    m_dark_boot = cv2.inRange(feet_hsv, np.array([0, 0, 10]), np.array([180, 150, 90]))
-    m_yellow_boot = cv2.inRange(feet_hsv, np.array([18, 70, 70]), np.array([42, 255, 255]))
-    boot_px = cv2.countNonZero(m_dark_boot) + cv2.countNonZero(m_yellow_boot)
-    has_boot = (boot_px / float(total_feet_px)) >= 0.10
 
-    return has_helmet, has_vest, has_boot
+    mean_v = float(np.mean(feet_hsv[:, :, 2]))
+    mean_s = float(np.mean(feet_hsv[:, :, 1]))
+
+    # Deep shadow (e.g. fence shadow) or bright white concrete/Jersey barrier occlusion
+    feet_occluded_or_dark = (mean_v < 58.0) or (mean_v > 210.0 and mean_s < 35.0)
+
+    m_dark_boot = cv2.inRange(feet_hsv, np.array([0, 0, 12]), np.array([180, 160, 105]))
+    m_yellow_boot = cv2.inRange(feet_hsv, np.array([16, 65, 65]), np.array([44, 255, 255]))
+    boot_px = cv2.countNonZero(m_dark_boot) + cv2.countNonZero(m_yellow_boot)
+    has_boot = (boot_px / float(total_feet_px)) >= 0.08
+
+    return has_helmet, has_vest, has_boot, feet_occluded_or_dark
 
 
 def box_containment_ratio(inner_box, outer_box):
@@ -94,7 +111,7 @@ def is_inside_roi(person_box, roi_polygon, frame_w, frame_h):
 
 
 class PersonSafetyTracker:
-    """Fuses primary person detections with deep-learning PPE detections + smart per-class fallback."""
+    """Fuses per-worker deep-learning PPE detections with HSV + lower-body occlusion safeguards."""
 
     def __init__(self, containment_threshold=0.40):
         self.containment_thresh = containment_threshold
@@ -115,9 +132,6 @@ class PersonSafetyTracker:
                     hazards.append(d)
 
         frame_h, frame_w = (raw_frame.shape[:2]) if raw_frame is not None else (1080, 1920)
-        has_dl_helmet = any(item["label"] in ["helmet", "no_helmet"] for item in ppe_items)
-        has_dl_vest = any(item["label"] in ["vest", "no_vest"] for item in ppe_items)
-        has_dl_boot = any(item["label"] in ["boot", "no_shoes"] for item in ppe_items)
 
         evaluated_workers = []
         for p in persons:
@@ -126,24 +140,25 @@ class PersonSafetyTracker:
             p_w = max(1, px2 - px1)
             p_h = max(1, py2 - py1)
 
-            if p_h < 65 or p_w < 22:
+            if p_h < 70 or p_w < 24:
                 continue
 
             if roi_polygon and not is_inside_roi(p_box, roi_polygon, frame_w, frame_h):
                 continue
 
             aspect_ratio = p_h / float(p_w)
-            is_lower_body_occluded = aspect_ratio < 1.6
-
-            hsv_helmet, hsv_vest, hsv_boot = (False, False, True)
+            hsv_helmet, hsv_vest, hsv_boot, feet_occluded_or_dark = (False, False, True, False)
             if raw_frame is not None:
-                hsv_helmet, hsv_vest, hsv_boot = check_ppe_hsv_fallback(raw_frame, p_box)
+                hsv_helmet, hsv_vest, hsv_boot, feet_occluded_or_dark = check_ppe_hsv_fallback(raw_frame, p_box)
+
+            # Suppress boot false alarms when legs are clipped behind barriers, distant, or in deep shadow
+            is_lower_body_occluded = (aspect_ratio < 2.05) or (p_h < 95) or feet_occluded_or_dark
 
             expanded_person = [
-                max(0, px1 - int(p_w * 0.12)),
+                max(0, px1 - int(p_w * 0.14)),
                 max(0, py1 - int(p_h * 0.15)),
-                min(frame_w, px2 + int(p_w * 0.12)),
-                py2,
+                min(frame_w, px2 + int(p_w * 0.14)),
+                min(frame_h, py2 + int(p_h * 0.05)),
             ]
             head_cutoff_y = py1 + int(p_h * 0.45)
 
@@ -176,21 +191,21 @@ class PersonSafetyTracker:
                 elif lbl == "no_shoes":
                     no_boot_conf = max(no_boot_conf, conf)
 
-            # Use Deep Learning when detected for that gear type, otherwise fall back to HSV
-            if has_dl_helmet:
-                has_helmet = (helmet_conf > 0.0) and (helmet_conf >= no_helmet_conf)
+            # Per-worker fusion: trust DL positive or HSV fallback unless explicit violation outweighs DL
+            if no_helmet_conf > max(0.55, helmet_conf):
+                has_helmet = False
             else:
-                has_helmet = hsv_helmet
+                has_helmet = (helmet_conf > 0.0) or hsv_helmet
 
-            if has_dl_vest:
-                has_vest = (vest_conf > 0.0) and (vest_conf >= no_vest_conf)
+            if no_vest_conf > max(0.50, vest_conf):
+                has_vest = False
             else:
-                has_vest = hsv_vest
+                has_vest = (vest_conf > 0.0) or hsv_vest
 
-            if has_dl_boot:
-                has_boot = (boot_conf > 0.0) and (boot_conf >= no_boot_conf)
+            if no_boot_conf > max(0.55, boot_conf):
+                has_boot = False
             else:
-                has_boot = hsv_boot
+                has_boot = (boot_conf > 0.0) or hsv_boot
 
             missing = []
             if not has_helmet:

@@ -1,7 +1,7 @@
 cameras:
 - id: CAM_01
   name: BREB Substation
-  zone: Zone A - Access Control
+  zone: Zone A - Substation
   rtsp_url: rtsp://admin:aqashi888@10.220.147.61:554/cam/realmonitor?channel=1&subtype=0
   toa_speaker_ip: 10.220.148.13
   enabled: true
@@ -9,9 +9,9 @@ cameras:
   latitude: 21.6948001
   longitude: 91.885251
 - id: CAM_02
-  name: Pla1 Entrance
-  zone: Zone B - Hostel Area
-  rtsp_url: rtsp://admin:aqashi888@10.220.125.25:554/cam/realmonitor?channel=1&subtype=0
+  name: Hostel Area
+  zone: Zone B - Car Parking Area
+  rtsp_url: rtsp://admin:aqashi888@10.220.147.58:554/cam/realmonitor?channel=1&subtype=0
   toa_speaker_ip: 10.220.148.13
   enabled: true
   roi: []
@@ -40,7 +40,15 @@ cameras:
   rtsp_url: rtsp://admin:aqashi888@10.220.125.12:554/cam/realmonitor?channel=1&subtype=0
   toa_speaker_ip: 10.220.148.13
   enabled: true
-  roi: []
+  roi:
+  - - 0.14
+    - 0.25
+  - - 0.88
+    - 0.25
+  - - 0.95
+    - 0.96
+  - - 0.12
+    - 0.96
   latitude: 21.698129
   longitude: 91.867494
 - id: CAM_05
@@ -66,6 +74,14 @@ cameras:
   rtsp_url: rtsp://admin:aqashi888@10.220.147.60:554/cam/realmonitor?channel=1&subtype=0
   toa_speaker_ip: 10.220.148.16
   enabled: true
-  roi: []
+  roi:
+  - - 0.05
+    - 0.22
+  - - 0.95
+    - 0.22
+  - - 0.95
+    - 0.96
+  - - 0.05
+    - 0.96
   latitude: 21.695182
   longitude: 91.885062
