@@ -134,3 +134,21 @@ cd /home/zeus/ai-cctv
 git add README.md
 git commit -m "docs: add comprehensive system architecture and operations README"
 git push origin main
+---
+
+## Changelog — 2026-12-18
+
+### Features & Enhancements
+* **Gemma 4 Live Status Monitoring (`/api/gemma-status`):** Added a real-time Ollama health endpoint and integrated a live `GEMMA 4` status pill into the dashboard top header bar (showing `ONLINE`/`IDLE`/`OFFLINE`, GPU processor mode, and VRAM usage, polling every 10s).
+* **Organization Branding & System Settings Module (`config/branding.json`):**
+  * Added `/api/branding` (`GET`/`POST`) and `/api/branding/logo` (`POST`) endpoints for managing **App Name, Company Name, Project Name, Location, and Logo**.
+  * Moved the configuration modal trigger into the main sidebar menu under `USER MANAGEMENT` as **System Settings**.
+  * Wired dynamic logo and branding text into the dashboard top-left header and `/login` page.
+* **Auth Exemptions:** Exempted `GET /api/branding` and `GET /api/gemma-status` from login requirements so the login page and monitoring tools can access them, while keeping `POST` branding updates and logo uploads authenticated.
+
+### Tuning & Fixes
+* **PPE Helmet Detection (`core/inference/tracker.py`):** Tightened HSV fallback masks (`m_white`, `m_blue`), narrowed the head crop to top 20% / center 60% width, and raised the fill threshold to **22%** to reduce false `COMPLIANT` passes caused by background gates, walls, and sky on `CAM_03`.
+* **UI Cleanup:** Removed the duplicate `GEMMA 4: CHECKING...` pill next to `Hardware Decoded Substreams (25 FPS)`.
+
+### Operational Notes
+* `CAM_01` and `CAM_04` are temporarily offline due to a local power issue and will reconnect automatically once power is restored.
