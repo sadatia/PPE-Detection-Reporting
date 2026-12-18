@@ -64,7 +64,11 @@ SAFETY_EDIT_PREFIXES = ("/api/violations/bulk_acknowledge", "/api/audit/update_s
 @app.before_request
 def enforce_rbac():
     path = request.path
-    if path in ("/login", "/logout") or path.startswith("/static/"):
+    if (
+        path in ("/login", "/logout", "/api/gemma-status")
+        or (path == "/api/branding" and request.method == "GET")
+        or path.startswith("/static/")
+    ):
         return None
     user = session.get("user")
     if not user:
@@ -705,6 +709,109 @@ def audit_violation(violation_id):
         return jsonify({"success": True, "id": violation_id, "status": new_status})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+def _get_gemma4_status(model_prefix="gemma4"):
+    """Query Ollama /api/ps to check if Gemma 4 is loaded and using GPU VRAM."""
+    import requests as _req
+    try:
+        r = _req.get("http://localhost:11434/api/ps", timeout=2)
+        r.raise_for_status()
+        for m in r.json().get("models", []):
+            if model_prefix in m.get("name", ""):
+                vram_mb = int(m.get("size_vram", 0) // (1024 * 1024))
+                total_mb = max(1, int(m.get("size", 1) // (1024 * 1024)))
+                if vram_mb >= total_mb * 0.9:
+                    proc = "100% GPU"
+                elif vram_mb > 0:
+                    proc = "GPU+CPU"
+                else:
+                    proc = "CPU"
+                return {
+                    "online": True,
+                    "state": "ACTIVE",
+                    "model": m.get("name"),
+                    "processor": proc,
+                    "vram_mb": vram_mb,
+                }
+        return {
+            "online": True,
+            "state": "IDLE",
+            "model": "gemma4:e2b",
+            "processor": "Unloaded",
+            "vram_mb": 0,
+        }
+    except Exception as e:
+        return {
+            "online": False,
+            "state": "OFFLINE",
+            "model": "gemma4:e2b",
+            "processor": "Error",
+            "vram_mb": 0,
+            "error": str(e),
+        }
+
+
+@app.route("/api/gemma-status")
+def api_gemma_status():
+    return jsonify(_get_gemma4_status())
+
+
+BRANDING_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config", "branding.json")
+UPLOAD_LOGO_DIR = os.path.join(os.path.dirname(__file__), "static", "uploads")
+
+
+def _load_branding():
+    import json as _json
+    defaults = {
+        "app_name": "PTJV MPDP-PK1 SAFETY ALERT",
+        "project_name": "Matarbari Port Development Project",
+        "company_name": "PTJV",
+        "location": "Dhalghata, Bangladesh",
+        "logo_url": "",
+    }
+    try:
+        if os.path.exists(BRANDING_PATH):
+            with open(BRANDING_PATH, "r") as _f:
+                defaults.update(_json.load(_f))
+    except Exception:
+        pass
+    return defaults
+
+
+@app.route("/api/branding", methods=["GET", "POST"])
+def api_branding():
+    import json as _json
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        current = _load_branding()
+        for k in ("app_name", "project_name", "company_name", "location", "logo_url"):
+            if k in data and isinstance(data[k], str):
+                current[k] = data[k].strip()
+        os.makedirs(os.path.dirname(BRANDING_PATH), exist_ok=True)
+        with open(BRANDING_PATH, "w") as _f:
+            _json.dump(current, _f, indent=2)
+        return jsonify({"status": "ok", "branding": current})
+    return jsonify(_load_branding())
+
+
+@app.route("/api/branding/logo", methods=["POST"])
+def api_branding_logo():
+    import json as _json
+    file = request.files.get("logo")
+    if not file or not file.filename:
+        return jsonify({"error": "No logo file uploaded"}), 400
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".svg"):
+        return jsonify({"error": "Unsupported format. Use PNG, JPG, WEBP, or SVG"}), 400
+    os.makedirs(UPLOAD_LOGO_DIR, exist_ok=True)
+    save_name = f"company_logo{ext}"
+    file.save(os.path.join(UPLOAD_LOGO_DIR, save_name))
+    current = _load_branding()
+    current["logo_url"] = f"/static/uploads/{save_name}?v={int(time.time())}"
+    with open(BRANDING_PATH, "w") as _f:
+        _json.dump(current, _f, indent=2)
+    return jsonify({"status": "ok", "logo_url": current["logo_url"]})
 
 
 @app.route("/api/system_health")
