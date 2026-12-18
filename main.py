@@ -15,6 +15,7 @@ from core.inference.tracker import PersonSafetyTracker
 from core.alerting.debouncer import ViolationDebouncer
 from core.alerting.dispatcher import AlertDispatcher
 from core.storage.incident_logger import IncidentLogger
+from core.alerting.gemma_verifier import GemmaSafetyVerifier
 
 class SurveillanceDaemon:
     def __init__(self):
@@ -40,6 +41,7 @@ class SurveillanceDaemon:
             cooldown_seconds=timing_cfg.get("cooldown_seconds", 120.0)
         )
         self.dispatcher = AlertDispatcher(self.cameras_cfg, self.rules_cfg)
+        self.gemma_verifier = GemmaSafetyVerifier(model_name="gemma4:e2b")
         self.logger = IncidentLogger(
             db_path="/home/zeus/ai-cctv/data/cctv_audit.db",
             snapshot_dir="/mnt/synology_cctv/snapshots"
@@ -83,6 +85,22 @@ class SurveillanceDaemon:
 
                     for alert in verified_alerts:
                         zone = self.cam_zones.get(cam_id, "Unknown Zone")
+
+                        # Second-Stage Multimodal Verification with Gemma 4 for PPE alerts
+                        if "MISSING PPE" in str(alert.get("type", "")).upper():
+                            violators = [w for w in workers if not w.get("compliant", True)]
+                            if violators:
+                                v_worker = violators[0]
+                                is_real, reason = self.gemma_verifier.verify_worker(
+                                    frame,
+                                    v_worker["person_bbox"],
+                                    camera_name=f"{cam_id} ({zone})",
+                                    reported_missing=v_worker.get("missing_gear", [])
+                                )
+                                if not is_real:
+                                    logging.info(f"[Gemma 4 Suppressed False Alarm] {cam_id} -> {reason}")
+                                    continue
+
                         logging.warning(f"🚨 ALARM: {cam_id} ({zone}) -> {alert['type']} ({alert['duration']}s)")
 
                         # 1. Log incident and save annotated frame to Synology NAS

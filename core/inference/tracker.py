@@ -52,7 +52,7 @@ def check_ppe_hsv_fallback(frame, person_box):
     m_blue_u = cv2.inRange(torso_hsv, np.array([96, 65, 45]), np.array([130, 255, 255]))
     uniform_ratio = (cv2.countNonZero(m_red_u1) + cv2.countNonZero(m_red_u2) + cv2.countNonZero(m_blue_u)) / torso_area
 
-    has_vest = (hivis_ratio >= 0.05) or (uniform_ratio >= 0.12)
+    has_vest = (hivis_ratio >= 0.05) or (uniform_ratio >= 0.07)
 
     # 3. Boots & Lower-Body Occlusion Check (Bottom 25%)
     feet_y1 = int(p_h * 0.75)
@@ -140,7 +140,7 @@ class PersonSafetyTracker:
             p_w = max(1, px2 - px1)
             p_h = max(1, py2 - py1)
 
-            if p_h < 70 or p_w < 24:
+            if p_h < 72 or p_w < 26:
                 continue
 
             if roi_polygon and not is_inside_roi(p_box, roi_polygon, frame_w, frame_h):
