@@ -17,12 +17,13 @@ def check_ppe_hsv_fallback(frame, person_box):
 
     hsv_crop = cv2.cvtColor(person_crop, cv2.COLOR_BGR2HSV)
 
-    # 1. Helmet (Top 28%)
-    head_h = max(1, int(p_h * 0.28))
-    head_hsv = hsv_crop[0:head_h, :]
+    # 1. Helmet (Top 20%, center 60% width to exclude background gate/sky)
+    head_h = max(1, int(p_h * 0.20))
+    hw_pad = int(p_w * 0.20)
+    head_hsv = hsv_crop[0:head_h, hw_pad:max(hw_pad + 1, p_w - hw_pad)]
     m_yellow = cv2.inRange(head_hsv, np.array([18, 75, 85]), np.array([42, 255, 255]))
-    m_white = cv2.inRange(head_hsv, np.array([0, 0, 165]), np.array([180, 55, 255]))
-    m_blue = cv2.inRange(head_hsv, np.array([95, 90, 70]), np.array([130, 255, 255]))
+    m_white = cv2.inRange(head_hsv, np.array([0, 0, 200]), np.array([180, 35, 255]))
+    m_blue = cv2.inRange(head_hsv, np.array([95, 130, 90]), np.array([130, 255, 255]))
     m_red1 = cv2.inRange(head_hsv, np.array([0, 75, 70]), np.array([14, 255, 255]))
     m_red2 = cv2.inRange(head_hsv, np.array([165, 75, 70]), np.array([180, 255, 255]))
     hat_px = (
@@ -32,7 +33,7 @@ def check_ppe_hsv_fallback(frame, person_box):
         + cv2.countNonZero(m_red1)
         + cv2.countNonZero(m_red2)
     )
-    has_helmet = (hat_px / float(head_h * p_w)) >= 0.05
+    has_helmet = (hat_px / float(head_hsv.shape[0] * head_hsv.shape[1])) >= 0.22
 
     # 2. High-Vis Vest OR Official Red / Blue Company Worker Dress (Torso 18% - 68%)
     torso_y1 = int(p_h * 0.18)
@@ -140,7 +141,7 @@ class PersonSafetyTracker:
             p_w = max(1, px2 - px1)
             p_h = max(1, py2 - py1)
 
-            if p_h < 72 or p_w < 26:
+            if p_h < 45 or p_w < 18:
                 continue
 
             if roi_polygon and not is_inside_roi(p_box, roi_polygon, frame_w, frame_h):

@@ -43,5 +43,40 @@
       </button>
     </form>
   </div>
+
+<script>
+(function() {
+  fetch('/api/branding')
+    .then(r => r.ok ? r.json() : null)
+    .then(b => {
+      if (!b) return;
+      if (b.app_name) {
+        document.title = `Login | ${b.app_name}`;
+        const h = document.querySelector('h1, h2, .brand-title');
+        if (h) h.textContent = b.app_name;
+      }
+      if (b.project_name) {
+        const sub = document.querySelector('p, .brand-subtitle');
+        if (sub && b.location) sub.textContent = `${b.project_name} • ${b.location}`;
+      }
+      if (b.logo_url) {
+        const target = document.querySelector('h1, h2, form');
+        if (target && !document.getElementById('login-brand-logo')) {
+          const wrap = document.createElement('div');
+          wrap.style.cssText = 'text-align:center;margin-bottom:14px;';
+          const img = document.createElement('img');
+          img.id = 'login-brand-logo';
+          img.src = b.logo_url;
+          img.alt = b.company_name || 'Logo';
+          img.style.cssText = 'max-height:64px;width:auto;object-fit:contain;border-radius:6px;';
+          wrap.appendChild(img);
+          target.parentNode.insertBefore(wrap, target);
+        }
+      }
+    })
+    .catch(() => {});
+})();
+</script>
+
 </body>
 </html>
