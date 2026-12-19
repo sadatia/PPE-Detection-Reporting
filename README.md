@@ -47,6 +47,9 @@ Designed for continuous construction-site monitoring, the system combines **YOLO
 
 ## 2. System Architecture
 
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/322f8562-8207-4a33-bdc0-bf0197380faa" />
+
+
 The platform operates through three primary services:
 
 | Service | Function |
@@ -79,6 +82,7 @@ The system separates real-time object detection from secondary AI verification t
 ## 3. PPE Detection and Compliance Classification
 
 The detection engine identifies workers and evaluates their required personal protective equipment.
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/322f8562-8207-4a33-bdc0-bf0197380faa" />
 
 ### Detection Categories
 
