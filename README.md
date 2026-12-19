@@ -1,4 +1,4 @@
-# PTJV MPDP-PK1 | AI-CCTV Safety Analytics & Compliance Dashboard
+# AI-CCTV Safety Analytics & Compliance Dashboard
 
 **AI-Powered Construction Safety Monitoring, PPE Compliance Detection & Intelligent Incident Alerting**
 
