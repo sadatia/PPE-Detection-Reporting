@@ -14,8 +14,8 @@ Designed for continuous construction-site monitoring, the system combines **YOLO
 
 | Component | Technology / Configuration |
 |---|---|
-| Project | Matarbari Port Development Project (MPDP-PK1) |
-| Organization | PTJV |
+| Project | Matarbari Construction Site  |
+| Organization | XXXXXX |
 | Location | Dhalghata, Bangladesh |
 | Operating System | Ubuntu Desktop |
 | GPU | NVIDIA GeForce GTX 1080 Ti (Pascal) |
