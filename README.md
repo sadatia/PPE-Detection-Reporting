@@ -46,61 +46,7 @@ Designed for continuous construction-site monitoring, the system combines **YOLO
 ---
 
 ## 2. System Architecture
-
-flowchart TB
-    subgraph INPUT["1. Camera Streams (6x RTSP)"]
-        CAM["CAM_01 – CAM_06<br/>(Dahua / Hikvision Substreams)"]
-    end
-
-    subgraph SERVICES["2. Core Backend Services (Ubuntu + GTX 1080 Ti)"]
-        REC["cctv-recorder.service<br/>Direct Stream Copy"]
-        ANA["cctv-analytics.service<br/>OpenCV + YOLO + Tracker"]
-        OLL["Ollama Server<br/>gemma4:e2b (100% GPU)"]
-        WEB["cctv-dashboard.service<br/>Flask Web App (:5050)"]
-    end
-
-    subgraph STORAGE["3. Storage & Config"]
-        NAS[("Synology NAS<br/>Video Archive & Snapshots")]
-        DB[("Audit Database<br/>Violations & Status")]
-        CFG["config/branding.json<br/>& rules.yaml / cameras.yaml"]
-    end
-
-    subgraph PIPELINE["4. PPE Detection & Verification Logic"]
-        DET["Person + PPE Detection<br/>(matarbari_ppe_v1.pt / YOLOv8s)"]
-        HSV["HSV Color Fallback<br/>(Top 20%, Center 60%, ≥22% fill)"]
-        CHK{"Compliant?"}
-        GRN["Draw GREEN Box<br/>COMPLIANT"]
-        RED["Draw RED Box<br/>MISSING: HELMET / VEST"]
-        PER{"Persists ≥ 5.0s?"}
-        VER{"Gemma 4 Verification<br/>is_real == True?"}
-        SUP["Suppress False Alarm"]
-    end
-
-    subgraph OUTPUT["5. Alerts & User Interface"]
-        WA["WhatsApp Photo Alert"]
-        TG["Telegram Photo Alert"]
-        PA["Barix PA Announcer<br/>(.13 / .16)"]
-        UI["Web Dashboard UI<br/>• Live 6-Camera Matrix<br/>• Audit Logs & Triage<br/>• Gemma 4 Status Pill<br/>• System Settings (Branding)"]
-    end
-
-    CAM --> REC --> NAS
-    CAM --> ANA --> DET
-    DET --> HSV --> CHK
-    CHK -- Yes --> GRN --> UI
-    CHK -- No --> RED --> PER
-    PER -- No --> ANA
-    PER -- Yes --> OLL --> VER
-    VER -- False Alarm --> SUP --> DB
-    VER -- Real Violation --> NAS
-    VER -- Real Violation --> DB
-    VER -- Real Violation --> WA
-    VER -- Real Violation --> TG
-    VER -- Real Violation --> PA
-
-    CFG --> WEB
-    CFG --> ANA
-    OLL -. "/api/gemma-status (10s poll)" .-> WEB
-    DB --> WEB --> UI
+<img width="4096" height="2843" alt="gemini-mermaid" src="https://github.com/user-attachments/assets/4f4dcb23-1fa4-491e-b2b0-f42b75ae3730" />
 
 
 The platform operates through three primary services:
