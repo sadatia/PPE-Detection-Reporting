@@ -81,7 +81,8 @@ The system separates real-time object detection from secondary AI verification t
 ## 3. PPE Detection and Compliance Classification
 
 The detection engine identifies workers and evaluates their required personal protective equipment.
-<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/322f8562-8207-4a33-bdc0-bf0197380faa" />
+<img width="833" height="380" alt="image" src="https://github.com/user-attachments/assets/f700f37f-e3bf-4a1b-9932-81f7628d49d0" />
+
 
 ### Detection Categories
 
