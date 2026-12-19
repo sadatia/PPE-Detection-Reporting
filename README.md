@@ -651,4 +651,4 @@ Potential improvements include:
 
 To support construction-site safety through intelligent video analytics, automated PPE monitoring, incident verification, and centralized operational visibility.
 
-**PTJV | MPDP-PK1 | AI-Powered Construction Safety Monitoring**
+**MATARBARI | AI-Powered Construction Safety Monitoring**
