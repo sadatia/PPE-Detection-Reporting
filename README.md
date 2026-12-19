@@ -2,7 +2,7 @@
 
 **AI-Powered Construction Safety Monitoring, PPE Compliance Detection & Intelligent Incident Alerting**
 
-An AI-powered CCTV safety monitoring platform developed for **PTJV** at the **Matarbari Port Development Project (MPDP-PK1)**, Dhalghata, Bangladesh.
+An AI-powered CCTV safety monitoring platform developed for internal use at Matarbari Construction Site.
 
 The platform integrates real-time video analytics, automated PPE compliance detection, AI-assisted false-alarm verification, incident auditing, and multi-channel safety alerts into a centralized web dashboard.
 
